@@ -2,12 +2,12 @@ import { CacheEntry, CacheStats, User } from "../types/index.js";
 
 export class LRUCache<T> {
     private cache: Map<string, CacheEntry<T>>;
-    readonly stats: CacheStats;
+    private hits: number = 0;
+    private misses: number = 0;
     private cleanupInterval: NodeJS.Timeout | null = null;
 
     constructor(private maxSize: number, private ttlMs: number) {
         this.cache = new Map();
-        this.stats = { hits: 0, misses: 0, size: 0 };
     }
 
     get(key: string): T | null {
@@ -15,22 +15,21 @@ export class LRUCache<T> {
 
         // Miss: entry doesn't exist
         if (!entry) {
-            this.stats.misses++;
+            this.misses++;
             return null;
         }
 
         // Miss: entry expired
         if (Date.now() - entry.timestamp > this.ttlMs) {
             this.cache.delete(key);
-            this.stats.size--;
-            this.stats.misses++;
+            this.misses++;
             return null;
         }
 
         // Hit: move to end (most recently used)
         this.cache.delete(key);
         this.cache.set(key, entry);
-        this.stats.hits++;
+        this.hits++;
         return entry.data;
     }
 
@@ -38,7 +37,6 @@ export class LRUCache<T> {
         // If a key exists, delete it first (for LRU reordering)
         if (this.cache.has(key)) {
             this.cache.delete(key);
-            this.stats.size--;
         }
 
         // Evict LRU if at capacity
@@ -46,16 +44,18 @@ export class LRUCache<T> {
             const lruKey: string | undefined = this.cache.keys().next().value;
             if (lruKey) {
                 this.cache.delete(lruKey);
-                this.stats.size--;
             }
         }
 
         this.cache.set(key, { data, timestamp: Date.now() });
-        this.stats.size++;
     }
 
     getStats(): CacheStats {
-        return { ...this.stats, size: this.cache.size };
+        return {
+            hits: this.hits,
+            misses: this.misses,
+            size: this.cache.size
+        };
     }
 
     // CLEAN UP SYSTEM
@@ -65,7 +65,6 @@ export class LRUCache<T> {
         for (const [key, entry] of this.cache.entries()) {
             if (now - entry.timestamp > this.ttlMs) {
                 this.cache.delete(key);
-                this.stats.size--;
             }
         }
     }
