@@ -43,3 +43,11 @@ export interface QueueStats {
 export interface UserFetchRequest {
     userId: string;
 }
+
+export interface CacheStatusResponse extends CacheStats {
+    avgResponseTime: number;
+}
+
+export interface MessageResponse {
+    message: string;
+}

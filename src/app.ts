@@ -3,6 +3,9 @@ import cors from "cors";
 import morgan from "morgan";
 
 import userRouter from "./routes/users.js";
+import cacheRouter from "./routes/cache.js";
+import { rateLimiter } from "./middleware/rateLimiter.js";
+import { trackResponseTime } from "./middleware/requestTimeTracker.js";
 
 const app: Application = express();
 
@@ -16,7 +19,15 @@ app.use(cors());
 app.use(express.json()); // Modern replacement for body-parser
 app.use(express.urlencoded({ extended: false }));
 
-app.use('/', userRouter)
+// Apply response time tracking globally
+app.use(trackResponseTime);
+
+// Apply rate limiter globally
+app.use(rateLimiter);
+
+// Routes
+app.use('/', userRouter);
+app.use('/', cacheRouter);
 
 export default app;
 

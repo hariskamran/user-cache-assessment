@@ -66,3 +66,34 @@ export async function getUserById(
     if (!user) return res.status(404).json({ error: "User not found" });
     return res.json(user);
 }
+
+/**
+ * POST /users - Create a new user
+ */
+export function createUser(
+    req: Request<object, User | ErrorResponse, { name?: string; email?: string }>,
+    res: Response<User | ErrorResponse>
+): Response<User | ErrorResponse> {
+    const { name, email } = req.body;
+
+    // Validate input
+    if (!name || !email) {
+        return res.status(400).json({ error: 'Name and email are required' });
+    }
+
+    // Generate a new I D (max existing ID + 1)
+    const existingIds = Object.keys(mockUsers).map(Number);
+    const newId = existingIds.length > 0 ? Math.max(...existingIds) + 1 : 1;
+
+    // Create user
+    const newUser: User = { id: newId, name, email };
+
+    // Add to mock data
+    mockUsers[newId] = newUser;
+
+    // Cache the new user
+    userCache.set(String(newId), newUser);
+
+    res.locals.cacheStatus = 'CREATED';
+    return res.status(201).json(newUser);
+}

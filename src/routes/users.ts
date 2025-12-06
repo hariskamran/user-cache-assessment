@@ -1,13 +1,10 @@
 import { Router } from 'express';
 
-import {getUserById} from "../controller/usersController.js";
-import {rateLimiter} from "../middleware/rateLimiter.js";
+import { getUserById, createUser } from '../controller/usersController.js';
 
 const userRouter: Router = Router();
 
-// Apply rate limiter
-userRouter.use(rateLimiter);
-
 userRouter.get('/users/:id', getUserById);
+userRouter.post('/users', createUser);
 
 export default userRouter;

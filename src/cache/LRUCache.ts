@@ -50,6 +50,12 @@ export class LRUCache<T> {
         this.cache.set(key, { data, timestamp: Date.now() });
     }
 
+    clear(): void {
+        this.cache.clear();
+        this.hits = 0;
+        this.misses = 0;
+    }
+
     getStats(): CacheStats {
         return {
             hits: this.hits,
