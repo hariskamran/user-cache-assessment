@@ -1,10 +1,35 @@
 import { Request, Response } from 'express';
 
-import {userCache} from "../cache/LRUCache.js";
-import {mockUsers} from "../data/mockUsers.js";
-import {User, ErrorResponse} from "../types/index.js";
+import { userCache } from "../cache/LRUCache.js";
+import { mockUsers } from "../data/mockUsers.js";
+import { User, ErrorResponse, UserFetchRequest } from "../types/index.js";
+import { RequestQueue } from "../queue/RequestQueue.js";
 
+// Request coalescing: track pending requests to avoid duplicate queue entries
 const pendingRequests = new Map<string, Promise<User | null>>();
+
+/**
+ * Processor function for the queue - simulates database fetch with 200 ms delay
+ */
+async function processUserFetch(request: UserFetchRequest): Promise<User | null> {
+    // Simulate database delay
+    await new Promise(resolve => setTimeout(resolve, 200));
+
+    const user = mockUsers[Number(request.userId)] ?? null;
+
+    // Cache the result if the user exists
+    if (user) {
+        userCache.set(request.userId, user);
+    }
+
+    return user;
+}
+
+// Create the request queue with concurrency of 5
+export const userFetchQueue = new RequestQueue<UserFetchRequest, User | null>(
+    processUserFetch,
+    5 // Process up to 5 requests simultaneously
+);
 
 export async function getUserById(
     req: Request<{ id: string }>,
@@ -19,15 +44,15 @@ export async function getUserById(
         return res.json(cached);
     }
 
-    // Check if there's already a pending request for this ID
+    // Check if there's already a pending request for this ID (request coalescing)
     let pending: Promise<User | null> | undefined = pendingRequests.get(id);
     if (!pending) {
-        // No, pending request - create one
+        // No, pending request - enqueue a new job
         res.locals.cacheStatus = 'MISS';
-        pending = fetchUser(id);
+        pending = userFetchQueue.enqueue({ userId: id });
         pendingRequests.set(id, pending);
     } else {
-        // Join existing request
+        // Join existing request (coalescing)
         res.locals.cacheStatus = 'COALESCE';
     }
 
@@ -40,11 +65,4 @@ export async function getUserById(
     // Return result
     if (!user) return res.status(404).json({ error: "User not found" });
     return res.json(user);
-}
-
-async function fetchUser(id: string): Promise<User | null> {
-    await new Promise(resolve => setTimeout(resolve, 200));
-    const user = mockUsers[Number(id)] ?? null;
-    if (user) userCache.set(id, user);
-    return user;
 }

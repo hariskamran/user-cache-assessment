@@ -23,3 +23,23 @@ export interface RateLimitState {
     minuteTimestamps: number[];
     burstTimestamps: number[];
 }
+
+
+// Queue types for async processing
+export interface QueueJob<T> {
+    id: string;
+    data: T;
+    resolve: (result: unknown) => void;
+    reject: (error: Error) => void;
+    addedAt: number;
+}
+
+export interface QueueStats {
+    pending: number;
+    processing: number;
+    completed: number;
+}
+
+export interface UserFetchRequest {
+    userId: string;
+}
