@@ -18,3 +18,8 @@ export interface User {
 export interface ErrorResponse {
     error: string;
 }
+
+export interface RateLimitState {
+    minuteTimestamps: number[];
+    burstTimestamps: number[];
+}
