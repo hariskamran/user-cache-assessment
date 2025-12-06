@@ -56,6 +56,7 @@ export function rateLimiter(
             BURST_WINDOW_MS,
             MAX_BURST_REQUESTS
         );
+        res.locals.cacheStatus = 'RATE_LIMITED_BURST';
         res.status(429).json({
             error: 'Burst limit exceeded. Max 5 requests per 10 seconds.',
             retryAfter
@@ -70,6 +71,7 @@ export function rateLimiter(
             MINUTE_WINDOW_MS,
             MAX_REQUESTS_PER_MINUTE
         );
+        res.locals.cacheStatus = 'RATE_LIMITED_MINUTE';
         res.status(429).json({
             error: 'Rate limit exceeded. Max 10 requests per minute.',
             retryAfter
