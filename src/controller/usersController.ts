@@ -14,14 +14,21 @@ export async function getUserById(
 
     // Check cache first
     const cached: User | null = userCache.get(id);
-    if (cached) return res.json(cached);
+    if (cached) {
+        res.locals.cacheStatus = 'HIT';
+        return res.json(cached);
+    }
 
     // Check if there's already a pending request for this ID
     let pending: Promise<User | null> | undefined = pendingRequests.get(id);
     if (!pending) {
         // No, pending request - create one
+        res.locals.cacheStatus = 'MISS';
         pending = fetchUser(id);
         pendingRequests.set(id, pending);
+    } else {
+        // Join existing request
+        res.locals.cacheStatus = 'COALESCE';
     }
 
     // Wait for the result (either our fetch or someone else's)
