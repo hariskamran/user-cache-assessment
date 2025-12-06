@@ -1,0 +1,257 @@
+openapi: 3.0.0
+info:
+  title: User Data API
+  version: 1.0.0
+  description: |
+    A User Data API with advanced caching, rate limiting, and asynchronous processing.
+
+    ## Features
+    - **LRU Cache**: 60-second TTL, max 100 entries
+    - **Rate Limiting**: 10 requests/minute, burst capacity of 5 requests/10 seconds
+    - **Async Processing**: Queue-based request handling with concurrency control
+    - **Request Coalescing**: Duplicate requests are merged
+
+    ## Rate Limit Headers
+    All responses include rate limit headers:
+    - `X-RateLimit-Limit-Minute`: Max requests per minute
+    - `X-RateLimit-Remaining-Minute`: Remaining requests in current minute
+    - `X-RateLimit-Limit-Burst`: Max burst requests
+    - `X-RateLimit-Remaining-Burst`: Remaining burst requests
+  contact:
+    name: API Support
+
+servers:
+  - url: 'http://localhost:8000'
+    description: Development server
+
+tags:
+  - name: Health
+    description: API health check endpoints
+  - name: Users
+    description: User management endpoints
+  - name: Cache
+    description: Cache management endpoints
+
+paths:
+  /status:
+    get:
+      summary: Health check
+      description: Returns the API health status, version, and current timestamp.
+      tags:
+        - Health
+      responses:
+        '200':
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /users/{id}:
+    get:
+      summary: Get user by ID
+      description: Retrieves a user by their ID. Uses LRU cache for improved performance.
+      tags:
+        - Users
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: The user ID
+          example: '1'
+      responses:
+        '200':
+          description: User found successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RateLimitError'
+
+  /users:
+    post:
+      summary: Create a new user
+      description: Creates a new user with the provided name and email. The user is automatically cached.
+      tags:
+        - Users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Invalid request - name and email are required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RateLimitError'
+
+  /cache:
+    delete:
+      summary: Clear the cache
+      description: Clears all entries from the LRU cache and resets cache statistics.
+      tags:
+        - Cache
+      responses:
+        '200':
+          description: Cache cleared successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RateLimitError'
+
+  /cache-status:
+    get:
+      summary: Get cache status
+      description: Returns cache statistics including hits, misses, size, and average response time.
+      tags:
+        - Cache
+      responses:
+        '200':
+          description: Cache status retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CacheStatus'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RateLimitError'
+
+components:
+  schemas:
+    User:
+      type: object
+      required:
+        - id
+        - name
+        - email
+      properties:
+        id:
+          type: integer
+          description: The user ID
+          example: 1
+        name:
+          type: string
+          description: The user's name
+          example: John Doe
+        email:
+          type: string
+          format: email
+          description: The user's email address
+          example: john@example.com
+
+    CreateUserRequest:
+      type: object
+      required:
+        - name
+        - email
+      properties:
+        name:
+          type: string
+          description: The user's name
+          example: Bob Wilson
+        email:
+          type: string
+          format: email
+          description: The user's email address
+          example: bob@example.com
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error message
+          example: User not found
+
+    RateLimitError:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Rate limit error message
+          example: Rate limit exceeded. Max 10 requests per minute.
+        retryAfter:
+          type: integer
+          description: Seconds until rate limit resets
+          example: 30
+
+    CacheStatus:
+      type: object
+      properties:
+        hits:
+          type: integer
+          description: Number of cache hits
+          example: 42
+        misses:
+          type: integer
+          description: Number of cache misses
+          example: 10
+        size:
+          type: integer
+          description: Current number of entries in cache
+          example: 5
+        avgResponseTime:
+          type: number
+          description: Average response time in milliseconds
+          example: 45
+
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          description: Success message
+          example: Cache cleared successfully
+
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          description: API health status
+          example: ok
+        version:
+          type: string
+          description: API version
+          example: 1.0.0
+        timestamp:
+          type: string
+          format: date-time
+          description: Current server time
