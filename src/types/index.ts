@@ -14,3 +14,7 @@ export interface User {
     name: string;
     email: string;
 }
+
+export interface ErrorResponse {
+    error: string;
+}
